@@ -2,7 +2,8 @@
 set -euo pipefail
 export AWS_PAGER=''
 region=us-east-1
-repo=https://raw.githubusercontent.com/colapso05/MediFlow-AI/evaluacion-3
+rama="${RAMA:-evaluacion-3}"
+repo="https://raw.githubusercontent.com/colapso05/MediFlow-AI/$rama"
 asistente="$HOME/mediflow-proyector.sh"
 curl -fsSL "$repo/deployment/ec2/proyector.sh" -o "$asistente"
 
@@ -18,11 +19,11 @@ if [[ -z "$estado" || "$estado" == None ]]; then
     printf 'El laboratorio se reinició. Restaurando MediFlow en EC2…\n'
     trabajo=$(mktemp -d)
     trap 'rm -r -- "$trabajo"' EXIT
-    curl -fsSL https://codeload.github.com/colapso05/MediFlow-AI/zip/refs/heads/evaluacion-3 \
+    curl -fsSL https://codeload.github.com/colapso05/MediFlow-AI/zip/refs/heads/$rama \
         -o "$trabajo/repositorio.zip"
     unzip -oq "$trabajo/repositorio.zip" -d "$trabajo"
     (
-        cd "$trabajo/MediFlow-AI-evaluacion-3"
+        cd "$trabajo/MediFlow-AI-$rama"
         zip -qr "$trabajo/mediflow-ep3.zip" .dockerignore Dockerfile requirements.txt \
             agente.py herramientas.py backend database deployment frontend/dist
         bash deployment/ec2/lanzar-desde-cloudshell.sh "$trabajo/mediflow-ep3.zip" proyector
