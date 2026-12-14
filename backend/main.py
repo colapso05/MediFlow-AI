@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import threading
+import time
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -13,13 +14,14 @@ import psycopg
 from botocore.exceptions import BotoCoreError, ClientError
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from langchain_core.messages import AIMessage, HumanMessage
 
+from backend import metricas
 from backend.agenda import consultar_horarios
 from backend.prediccion import DatosPrediccion, ResultadoPrediccion, predecir_inasistencia
 from backend.sagemaker_runtime import invocar_endpoint
@@ -160,6 +162,7 @@ def _anotar(tipo: str, detalle: str) -> None:
     CONTADOR_GUARDRAILS[tipo] += 1
     CONTADOR_GUARDRAILS["ultimos"] = ([{"tipo": tipo, "detalle": detalle[:120]}]
                                       + CONTADOR_GUARDRAILS["ultimos"])[:10]
+    metricas.registrar_bloqueo_guardrail()
     registro.info("GUARDRAIL %s: %s", tipo, detalle[:200])
 
 
@@ -296,6 +299,8 @@ def conversar(datos: MensajeChat):
             "lote": None,
             "agrupados": 1,
         }
+
+    metricas.registrar_turno_chat()
 
     if not os.getenv("DEEPSEEK_API_KEY"):
         raise HTTPException(status_code=503, detail="Agente conversacional sin configurar")
@@ -626,22 +631,34 @@ def crm_resumen():
 def riesgo_inasistencia(datos: DatosPrediccion):
     """Estima el riesgo de inasistencia usando el modelo configurado."""
     servicio = os.getenv("INFERENCIA_URL", "").strip()
+    resultado = None
     if servicio:
         try:
             respuesta = httpx.post(servicio, json=datos.model_dump(), timeout=10)
             respuesta.raise_for_status()
-            return ResultadoPrediccion.model_validate_json(respuesta.content)
+            resultado = ResultadoPrediccion.model_validate_json(respuesta.content)
         except (httpx.HTTPError, ValidationError) as error:
             registro.warning("Inferencia remota fallida: %s", type(error).__name__)
             raise HTTPException(status_code=502, detail="Servicio de predicción no disponible") from error
-    endpoint = os.getenv("SAGEMAKER_ENDPOINT", "").strip()
-    if endpoint:
-        try:
-            return invocar_endpoint(endpoint, datos)
-        except (BotoCoreError, ClientError, ValidationError) as error:
-            registro.warning("Inferencia SageMaker fallida: %s", type(error).__name__)
-            raise HTTPException(status_code=502, detail="Servicio de predicción no disponible") from error
-    return predecir_inasistencia(datos.dias_anticipacion, datos.dia_semana, datos.hora)
+    if resultado is None:
+        endpoint = os.getenv("SAGEMAKER_ENDPOINT", "").strip()
+        if endpoint:
+            try:
+                resultado = invocar_endpoint(endpoint, datos)
+            except (BotoCoreError, ClientError, ValidationError) as error:
+                registro.warning("Inferencia SageMaker fallida: %s", type(error).__name__)
+                raise HTTPException(status_code=502, detail="Servicio de predicción no disponible") from error
+    if resultado is None:
+        resultado = predecir_inasistencia(datos.dias_anticipacion, datos.dia_semana, datos.hora)
+    if isinstance(resultado, dict):
+        priorizar = resultado.get("priorizar_recordatorio")
+        probabilidad = resultado.get("probabilidad")
+    else:
+        priorizar = getattr(resultado, "priorizar_recordatorio", None)
+        probabilidad = getattr(resultado, "probabilidad", None)
+    if priorizar is not None and probabilidad is not None:
+        metricas.registrar_prediccion(bool(priorizar), float(probabilidad))
+    return resultado
 
 
 @app.get("/api/agenda")
@@ -699,6 +716,26 @@ def crm():
 DIST = RAIZ / "frontend" / "dist"
 if DIST.is_dir():
     app.mount("/app", StaticFiles(directory=DIST, html=True), name="frontend")
+
+
+@app.middleware("http")
+async def medir_peticiones(request, call_next):
+    """Registra cada petición para Prometheus. /metrics no se mide a sí mismo."""
+    if request.url.path == "/metrics":
+        return await call_next(request)
+    inicio = time.perf_counter()
+    respuesta = await call_next(request)
+    metricas.observar_peticion(
+        request.method, request.url.path, respuesta.status_code, time.perf_counter() - inicio
+    )
+    return respuesta
+
+
+@app.get("/metrics", include_in_schema=False)
+def exponer_metricas():
+    """Formato de texto de Prometheus; solo se consume por la red interna de Docker."""
+    cuerpo, tipo = metricas.renderizar()
+    return Response(content=cuerpo, media_type=tipo)
 
 
 @app.middleware("http")

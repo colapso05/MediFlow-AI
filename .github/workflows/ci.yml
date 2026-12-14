@@ -1,0 +1,133 @@
+name: CI/CD MediFlow
+
+on:
+  push:
+    branches: [transversal, evaluacion-3, main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      desplegar:
+        description: "Ejecutar el deploy en la EC2 de la demo (necesita los secretos EC2_*)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  unitarias:
+    name: Build y pruebas unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Pruebas unitarias
+        run: python -m unittest test_rut test_agenda test_reservas tests.test_inferencia -v
+
+  integracion:
+    name: Integración con PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mediflow
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: mediflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mediflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://mediflow:ci@127.0.0.1:5432/mediflow
+      DEEPSEEK_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Cargar esquema y datos ficticios
+        run: |
+          python - <<'PY'
+          import os, psycopg
+          sql = open("database/init.sql", encoding="utf-8").read()
+          with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conexion:
+              conexion.execute(sql)
+          print("init.sql cargado")
+          PY
+
+      - name: Levantar la API
+        run: |
+          nohup python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 > uvicorn.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:8000/api/health && break
+            sleep 1
+          done
+
+      - name: Verificación de integración
+        run: python tests/verificar_integracion.py --url http://127.0.0.1:8000
+
+      - name: Log de la API si algo falla
+        if: failure()
+        run: tail -n 80 uvicorn.log
+
+  imagen:
+    name: Build de la imagen Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen
+        run: docker build -t mediflow-api:ci .
+
+  desplegar:
+    name: Deploy en EC2 (manual)
+    needs: [unitarias, integracion, imagen]
+    if: github.event_name == 'workflow_dispatch' && inputs.desplegar == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar secretos
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          for v in EC2_HOST EC2_USER EC2_SSH_KEY; do
+            if [ -z "${!v}" ]; then echo "Falta el secreto $v"; exit 1; fi
+          done
+
+      - name: Configurar SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2_key
+          chmod 600 ~/.ssh/ec2_key
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+      - name: Desplegar
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_PORT: ${{ secrets.EC2_PORT }}
+        run: |
+          ssh -i ~/.ssh/ec2_key -p "${EC2_PORT:-22}" "$EC2_USER@$EC2_HOST" \
+            'RAMA=transversal sudo -n bash -s' < deployment/ec2/desplegar-ci.sh
