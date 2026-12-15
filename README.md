@@ -292,8 +292,6 @@ La entrega de la evaluación está en [`docs/`](docs/):
 | `docs/EP2_Zuniga_Burgos_Cortez.pdf` | Informe técnico arc42 con los diagramas C4, dimensionamiento, patrones, seguridad y costos |
 | `docs/EP2_Presentacion_Zuniga_Burgos_Cortez.pdf` | Apoyo gráfico de la defensa (10 diapositivas) |
 | `docs/Guia_para_entender_la_presentacion.pdf` | Glosario técnico y recorrido de cada diapositiva en lenguaje simple |
-| `docs/guion_defensa.md` | Guion minuto a minuto de la exposición |
-| `docs/guion_demo_agente.md` | Guion de la demo en vivo del agente y del CRM |
 
 Asignatura ITY1102 — Arquitectura de Sistemas de Inteligencia Artificial, Duoc UC.
 Integrantes: Demis Zúñiga, Bruno Burgos, Matías Cortez.
