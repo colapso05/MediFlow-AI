@@ -26,4 +26,4 @@ if [[ ! -e privado/usuarios ]]; then
     chmod 644 privado/usuarios
 fi
 
-docker compose up -d --build --wait --wait-timeout 180
+docker compose up -d --build --wait --wait-timeout 420

@@ -69,3 +69,35 @@ El deploy corre `deployment/ec2/desplegar-ci.sh` por SSH: actualiza el código e
    sirve el deploy del pipeline, o cambiar la rama en el script).
 3. Grabar el video con `docs/transversal/GUION_VIDEO.md`.
 4. Completar el Anexo A del informe con la retroalimentación literal del docente.
+
+## Cómo levantar la demo desde cero (y qué corregir si falla)
+
+```bash
+# 1. En AWS Academy, lab activo y CloudShell en us-east-1:
+curl -fsSL https://raw.githubusercontent.com/colapso05/MediFlow-AI/transversal/deployment/ec2/preparar-proyector.sh -o ~/preparar-mediflow.sh
+RAMA=transversal bash ~/preparar-mediflow.sh
+
+# 2. Si los contenedores quedaron arriba pero faltó `entrada` (Nginx), dentro de la instancia:
+cd /opt/mediflow/deployment/ec2 && sudo docker compose up -d --wait
+
+# 3. Túneles HTTPS del CRM y de Grafana:
+sudo bash /opt/mediflow/deployment/ec2/tuneles-servicio.sh abrir
+sudo bash /opt/mediflow/deployment/ec2/tuneles-servicio.sh urls
+```
+
+Cosas que esta rama corrige respecto a `evaluacion-3` y que hay que tener presentes:
+
+- **El arranque puede abortar por timeout.** El primer `docker compose up --build` en una t3.small
+  tarda varios minutos; el healthcheck del API (60 s de gracia, 6 reintentos) y la espera de
+  `iniciar.sh` (420 s) están ampliados para que no se rinda a mitad de camino.
+- **Métricas coherentes:** la API corre con **un** worker de uvicorn; con varios, cada proceso lleva
+  su propio registro y Prometheus ve series inconsistentes.
+- **Grafana:** el datasource se provisiona con `uid: prometheus` y `deleteDatasources` para evitar el
+  choque con el uid autogenerado; la contraseña del admin solo se aplica al crear el volumen, así que
+  si cambia `.env` hay que resetearla:
+  `sudo docker exec ec2-grafana-1 grafana cli admin reset-admin-password <clave>`.
+- **Túneles:** `cloudflared` se instala como servicio systemd (`mediflow-tunel-crm`,
+  `mediflow-tunel-grafana`); si el lab se reinicia, se borran y se vuelven a crear con
+  `tuneles-servicio.sh abrir`. Las URLs de Quick Tunnel cambian en cada arranque.
+- **Credenciales de la demo:** el CRM usa la clave de `privado/clave-demo`; si se cambia a mano,
+  hay que regenerar `privado/usuarios` con `openssl passwd -apr1`.
