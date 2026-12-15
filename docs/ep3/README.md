@@ -5,7 +5,6 @@
 | Material | Para qué sirve |
 | --- | --- |
 | [Presentación PDF](MediFlow_AI_EP3_Defensa_AWS.pdf) · [PowerPoint editable](MediFlow_AI_EP3_Defensa_AWS.pptx) | Las 6 diapositivas. Descarguen el PDF para proyectar sin depender de PowerPoint. |
-| [Guion para Demis, Bruno y Matías](GUION_DEFENSA.md) | Qué dice cada uno, en qué lámina y qué responder al docente. |
 | [Informe técnico PDF](MediFlow_AI_EP3_Informe_AWS.pdf) | Arquitectura, validación, limitaciones y operación. Guarden una copia local. |
 | [Resultados HTTP registrados en EC2](RESULTADOS_EC2.json) | Evidencia de dos predicciones, 11 comprobaciones y 50 solicitudes. Respaldo para explicar los resultados si falla la demo en vivo. |
 | [Vista de respaldo para el proyector](RESPALDO_PROYECTOR.html) | Descarguen el HTML desde GitHub y ábranlo en el navegador. Muestra los dos resultados guardados sin conexión. |
@@ -17,7 +16,7 @@
 | 0–5 | Descarguen los dos PDF y abran el guion. Mientras los demás leen, una persona inicia el lab y la instancia. |
 | 5–12 | Cada persona ensaya su parte una vez en voz alta. Acuerden quién maneja el computador. |
 | 12–22 | Abran el CRM y hagan una predicción. Ejecuten el comando de demo y expliquen sus resultados. Si no abre el CRM, practiquen el respaldo de la lámina 6. |
-| 22–30 | Repasen las preguntas del guion. Dejen abiertas las pestañas y los PDF antes de proyectar. |
+| 22–30 | Repasen las preguntas probables de la defensa. Dejen abiertas las pestañas y los PDF antes de proyectar. |
 
 ## Qué cambió desde la evaluación 2
 
