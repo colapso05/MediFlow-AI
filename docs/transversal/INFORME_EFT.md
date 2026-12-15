@@ -24,7 +24,7 @@
 | Observabilidad | `deployment/monitorizacion/` + `/metrics` en la API | listo |
 | C4 nivel 4 (código) | `docs/transversal/C4_NIVEL_4.md` | listo |
 | Presentación (6 láminas) | `docs/ep3/MediFlow_AI_EP3_Defensa_AWS.pdf` | base lista; ajustar cierre EFT |
-| Video demostrativo 5–8 min | guion en `docs/transversal/GUION_VIDEO.md` | **por grabar** |
+| Video demostrativo 5–8 min | guion de trabajo en local (no versionado) | **por grabar** |
 | Evidencia de pruebas | `docs/ep3/RESULTADOS_EC2.json`, `RESULTADOS_LOCUST_*.csv` | listo |
 
 ---

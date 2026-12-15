@@ -8,7 +8,6 @@ Base: `evaluacion-3` (`f7c5472`). No toca `main` ni `evaluacion-3`. La EP3 queda
 |---|---|
 | Informe final (9 apartados + anexos) | `docs/transversal/INFORME_EFT.md` |
 | C4 nivel 4 (código) | `docs/transversal/C4_NIVEL_4.md` |
-| Guion del video 5–8 min | `docs/transversal/GUION_VIDEO.md` |
 | Métricas Prometheus en la API | `backend/metricas.py`, `backend/main.py` (`/metrics`) |
 | Prometheus + Grafana | `deployment/monitorizacion/`, servicios nuevos en `deployment/ec2/compose.yaml` |
 | CI/CD (build, test, deploy) | `.github/workflows/ci.yml`, `deployment/ec2/desplegar-ci.sh` |
@@ -67,7 +66,7 @@ El deploy corre `deployment/ec2/desplegar-ci.sh` por SSH: actualiza el código e
 1. Encender el laboratorio y confirmar que la instancia `mediflow-ep3` existe y arranca.
 2. Copiar esta rama a la instancia (el `preparar-proyector.sh` empaqueta la rama `evaluacion-3`;
    sirve el deploy del pipeline, o cambiar la rama en el script).
-3. Grabar el video con `docs/transversal/GUION_VIDEO.md`.
+3. Grabar el video (el guion está en local, fuera del repositorio).
 4. Completar el Anexo A del informe con la retroalimentación literal del docente.
 
 ## Cómo levantar la demo desde cero (y qué corregir si falla)
